@@ -70,11 +70,17 @@ The main `riva-agent` orchestrator remains intentionally "dumb" regarding domain
 ### OpenAI-Compatible API Gateway (`riva-agent/api/`)
 Exposes standard OpenAI-compatible API endpoints allowing seamless integration with MCP hosts and client runtimes like OpenClaw.
 - **`GET /v1/models`**: Queries Ollama's local tags endpoint dynamically and returns available models.
-- **`POST /v1/chat/completions`**: Receives chat completion requests, coordinates with LLMManager, and supports real-time token streaming using Server-Sent Events (SSE).
+- **`POST /v1/chat/completions`**: Receives chat completion requests, coordinates with LLMManager, and supports real-time token streaming using Server-Sent Events (SSE). During long gaps (e.g. a cold model load), the stream emits periodic SSE keep-alive comments so proxies/clients don't treat a slow-but-progressing generation as a dead connection.
+- **`POST /api/show`**: Proxies Ollama's native `/api/show` so Ollama-aware clients (e.g. OpenClaw's model-capability probes) can query model metadata (context length, capabilities, template) through the gateway instead of 404ing.
+- **Reported version**: The gateway's OpenAPI `version` field is read live from installed package metadata (`importlib.metadata.version("riva-agent")`) rather than hardcoded, so it can never drift from `pyproject.toml`.
 
 ### Local LLM (`common/llm/`)
 Central service through which all text generation and tool routing happens.
-- **`providers.py`**: Interactivity/adapters for local model runtimes (Ollama/Gemma). Utilizes `httpx.AsyncClient` with a shared connection pool (keep-alive) and `aiter_lines()` for fast, non-blocking token-level streaming.
+- **`providers.py`**: Interactivity/adapters for local model runtimes (Ollama/Gemma).
+  - Uses a **shared, class-level `httpx.AsyncClient`** across all `OllamaProvider` instances/requests, so connections are pooled instead of re-established per request.
+  - Uses a **generous read timeout (300s)** with a fast connect timeout (10s) — local model generation can legitimately take minutes, but a dead Ollama instance should still fail fast.
+  - Sends **`keep_alive: "30m"`** on every request to Ollama, keeping the model resident in memory between turns. Ollama's own default (5m) is short enough that a normal back-and-forth conversation can force a full cold model reload between messages, which is the dominant source of perceived latency for local models.
+  - Utilizes `aiter_lines()` for fast, non-blocking token-level streaming.
 - **`manager.py`**: Handles prompts, token limits, system personality, and orchestration of the inference loop, exposing async and streaming (`generate_stream`) response generators.
 - **`router.py`**: Handles dynamic routing of prompts to appropriate model configurations.
 
@@ -241,3 +247,37 @@ User Request
     └── Step 4: Output unified response
           └── Single reasoning engine delivers the weekly AI summary and explains what was saved to Notion.
 ```
+
+---
+
+## 8. Deployment, Docker & Versioning
+
+### Container Setup
+`riva-agent` runs as a single Docker service (`docker-compose.yml`) that connects to **Ollama running natively on the host**, not a containerized Ollama. This avoids duplicating multi-gigabyte model downloads inside the container when the host already has them.
+- `OLLAMA_BASE_URL=http://host.docker.internal:11434` — reaches the host's Ollama daemon from inside the container.
+- `extra_hosts: ["host.docker.internal:host-gateway"]` — required for the `host.docker.internal` DNS name to resolve on Linux hosts (works out-of-the-box on Docker Desktop for Mac).
+
+### Versioning
+`pyproject.toml`'s `[project.version]` (root package `riva-agent`) is the **single source of truth** for the platform's version. Nothing else hardcodes a duplicate version string:
+- The gateway reads it at runtime via `importlib.metadata.version("riva-agent")` (see above).
+- Docker images carry it as an OCI label (`org.opencontainers.image.version`), injected at build time via a `VERSION` build arg.
+
+Workspace member packages (`common`, `job-genie`, `money-genie`, `workout-genie`, `lighthouse-genie`, `experiments`) each keep their own `version` field in their `pyproject.toml`, but these are internal-only libraries never published independently — they aren't kept in lockstep with the root version, and their version numbers carry no operational meaning.
+
+### Image Tagging & `scripts/build.sh`
+A single build always produces **two tags on the same image**: a pinned version tag and a moving `latest` tag.
+
+```bash
+./scripts/build.sh
+```
+
+This reads the version out of `pyproject.toml` and runs:
+
+```bash
+docker build --build-arg VERSION="$VERSION" -t "riva-agent:$VERSION" -t riva-agent:latest .
+```
+
+`docker-compose.yml`'s image reference is env-driven: `image: riva-agent:${RIVA_TAG:-latest}`.
+
+- `docker compose up -d` → runs whatever was built most recently (`latest`).
+- `RIVA_TAG=0.1.0 docker compose up -d` → pins to that exact version without rebuilding, useful for rollback or reproducing a bug against a known-good build.
