@@ -10,6 +10,11 @@ This wiki is the **primary, canonical source for documentation** — the `docs/`
 
 * **[[Architecture]]**: System architecture overview, design philosophy, centralized core services (LLM, Memory, User Profile), the unified plugin protocol, and request resolution flows.
 * **[[Inference Latency]]**: A real latency investigation into the AI gateway — root causes found (a hidden thinking-mode default, a heartbeat bug that silently truncated slow replies, model-memory thrashing from an unrelated feature) and the fixes and config controls that came out of it.
+* **Local Model Evaluation** — a three-round investigation into running a local model without thrashing the dev machine's memory, read in order:
+  1. **[[Local Model Memory]]**: Why a local model alone was eating over half the machine's 18GB, and the benchmark that swapped it for a smaller quantization.
+  2. **[[Model Context Window]]**: The 400 errors that followed — a wrong first guess, then the real root cause (a runtime context window far smaller than the model's trained capacity) and the memory/context tradeoff behind the fix.
+  3. **[[MLX Server Evaluation]]**: The speed regression the quantization swap introduced, why further quantizing wasn't an option, and the MLX-native setup that fixed both memory and speed at once — what's actually live in `config.yml` today.
+* **[[Local Dev Runbook]]**: Command reference for starting, health-checking, and recovering the local dev stack (ports, start/stop commands, common failure modes) — a lookup page, not a read-start-to-end one.
 * **Genie Packages**:
   * [Workout Genie](https://github.com/anirban-1009/riva/blob/main/workout-genie/README.md) — Fitness planning, logs, nutrition, and habits.
   * [Money Genie](https://github.com/anirban-1009/riva/blob/main/money-genie/README.md) — Budgeting, expense tracking, and savings projection.

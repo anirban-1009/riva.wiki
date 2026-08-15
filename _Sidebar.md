@@ -3,6 +3,13 @@
 - [[Architecture]]
 - [[Inference Latency]]
 
+### Local Model Evaluation
+
+- [[Local Model Memory]]
+- [[Model Context Window]]
+- [[MLX Server Evaluation]]
+- [[Local Dev Runbook]]
+
 ### Genie Packages
 
 - [Workout Genie](https://github.com/anirban-1009/riva/blob/main/workout-genie/README.md)
