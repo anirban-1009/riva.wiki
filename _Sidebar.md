@@ -1,5 +1,6 @@
 ### [[Home]]
 
+- [[Product Definition]]
 - [[Architecture]]
 - [[Inference Latency]]
 
