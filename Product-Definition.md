@@ -75,7 +75,6 @@ Naming these is what makes the v1 scope real.
 | A web or desktop UI | The CLI plus existing OpenAI-compatible clients cover every surface I chose. A UI is a maintenance burden with no user. |
 | All four Genies | Three of the four are currently aspirational README files. Building four shallow domains beats nothing; building one deep one beats four shallow ones. |
 | The plugin protocol (in v1) | Deferred deliberately — see §6. |
-| Hosted deployment | Contradicts §3.1. |
 | Training or fine-tuning models | Riva composes models, it doesn't make them. |
 | Beating frontier models on general reasoning | Local models will lose. Riva wins on *knowing me*, not on raw capability. |
 
