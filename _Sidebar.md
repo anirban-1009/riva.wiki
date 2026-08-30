@@ -11,6 +11,10 @@
 - [[MLX Server Evaluation]]
 - [[Local Dev Runbook]]
 
+### Memory & Routing
+
+- [[NLP Memory Routing Learnings and Pitfalls]]
+
 ### Genie Packages
 
 - [Workout Genie](https://github.com/anirban-1009/riva/blob/main/workout-genie/README.md)

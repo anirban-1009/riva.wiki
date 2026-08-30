@@ -16,6 +16,7 @@ This wiki is the **primary, canonical source for documentation** — the `docs/`
   2. **[[Model Context Window]]**: The 400 errors that followed — a wrong first guess, then the real root cause (a runtime context window far smaller than the model's trained capacity) and the memory/context tradeoff behind the fix.
   3. **[[MLX Server Evaluation]]**: The speed regression the quantization swap introduced, why further quantizing wasn't an option, and the MLX-native setup that fixed both memory and speed at once — what's actually live in `config.yml` today.
 * **[[Local Dev Runbook]]**: Command reference for starting, health-checking, and recovering the local dev stack (ports, start/stop commands, common failure modes) — a lookup page, not a read-start-to-end one.
+* **[[NLP Memory Routing Learnings and Pitfalls]]**: Consolidated learnings from the memory-routing work — why syntactic dependency parsing (not embeddings or NLI) is the right pre-router, the key deviations across iterations, and the pitfalls to avoid (memory corruption, multi-intent loss, spaCy tokenizer constraints).
 * **Genie Packages**:
   * [Workout Genie](https://github.com/anirban-1009/riva/blob/main/workout-genie/README.md) — Fitness planning, logs, nutrition, and habits.
   * [Money Genie](https://github.com/anirban-1009/riva/blob/main/money-genie/README.md) — Budgeting, expense tracking, and savings projection.
