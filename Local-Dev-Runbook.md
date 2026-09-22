@@ -21,8 +21,28 @@ it), so no action needed there unless it's been quit manually.
 
 ## Bringing the stack up
 
-Start in this order — the gateway doesn't hard-fail if the backend isn't up
-yet, but requests will error until it is.
+### Automated startup (Recommended)
+
+Use the dev stack orchestration script, which starts `mlx_lm.server` (reading the model from `config.yml`), launches the Riva AI Gateway, verifies health on both ports, and checks OpenClaw:
+
+```bash
+# Start the full stack (background)
+./scripts/start_stack.sh start
+
+# Start in Dev mode (foreground gateway with auto-reload on src/ & common/)
+./scripts/start_stack.sh dev
+
+# Other commands available
+./scripts/start_stack.sh status   # Check ports 8081, 8085 and service health
+./scripts/start_stack.sh logs     # Follow combined logs (~/.riva/logs/)
+./scripts/start_stack.sh chat     # Start stack and launch OpenClaw TUI
+./scripts/start_stack.sh stop     # Stop MLX and Gateway background processes
+./scripts/start_stack.sh restart  # Restart the full stack
+```
+
+### Manual startup (Step-by-Step)
+
+If you prefer starting services manually or need to isolate an issue, start in this order — the gateway doesn't hard-fail if the backend isn't up yet, but requests will error until it is.
 
 **1. Start `mlx_lm.server`** (skip if already running — check first with the
 port-check command below):
@@ -43,14 +63,14 @@ disown
 already points at it (see below), so no env var override is needed:
 
 ```bash
-uv run --package riva-agent python -m riva_agent
+uv run --package riva-agent uvicorn riva_agent.api.gateway:app --host 0.0.0.0 --port 8085
 ```
 
 Or backgrounded:
 
 ```bash
-nohup uv run --package riva-agent python -m riva_agent \
-  > /tmp/riva_dev.log 2>&1 &
+nohup uv run --package riva-agent uvicorn riva_agent.api.gateway:app \
+  --host 0.0.0.0 --port 8085 > /tmp/riva_dev.log 2>&1 &
 disown
 ```
 
@@ -144,6 +164,3 @@ model: gemma4-q3-16k   # or gemma4:12b-mlx, or any other pulled Ollama tag
 Then restart the gateway (Ollama's own default `http://localhost:11434`
 applies automatically):
 
-```bash
-uv run --package riva-agent python -m riva_agent
-```
