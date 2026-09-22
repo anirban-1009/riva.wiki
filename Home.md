@@ -9,6 +9,7 @@ This wiki is the **primary, canonical source for documentation** — the `docs/`
 ## Navigation
 
 * **[[Product Definition]]**: What Riva is, who it's for, the v1 scope (persistent memory + profile), explicit non-goals, and the roadmap. The tiebreaker for scope questions — start here.
+* **[[Development Timeline]]**: Phased roadmap and milestone schedule outlining the path from the current foundation through v1 (M0-M3: Gateway hardening, User Profile, Episodic Memory, Trust CLI) and post-v1 (M4-M6: Semantic Recall, Proactive Digests, Lighthouse Genie).
 * **[[Architecture]]**: System architecture overview, design philosophy, centralized core services (LLM, Memory, User Profile), the unified plugin protocol, and request resolution flows.
 * **[[Inference Latency]]**: A real latency investigation into the AI gateway — root causes found (a hidden thinking-mode default, a heartbeat bug that silently truncated slow replies, model-memory thrashing from an unrelated feature) and the fixes and config controls that came out of it.
 * **Local Model Evaluation** — a three-round investigation into running a local model without thrashing the dev machine's memory, read in order:
