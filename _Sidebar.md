@@ -10,11 +10,13 @@
 - [[Local Model Memory]]
 - [[Model Context Window]]
 - [[MLX Server Evaluation]]
+- [[Laya MLX And Compute Bottlenecks]]
 - [[Local Dev Runbook]]
 
 ### Memory & Routing
 
 - [[NLP Memory Routing Learnings and Pitfalls]]
+- [[Memory Store Evaluation]]
 
 ### Genie Packages
 
