@@ -3,6 +3,7 @@
 - [[Product Definition]]
 - [[Development Timeline]]
 - [[Architecture]]
+- [[Assistant Capabilities]]
 - [[Inference Latency]]
 
 ### Local Model Evaluation
