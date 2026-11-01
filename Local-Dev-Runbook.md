@@ -12,6 +12,7 @@ quickly, not read start to end.
 |---|---|---|
 | `8085` | `riva-agent` gateway (`/v1/chat/completions`, etc.) | `uv run` — manual, not a service |
 | `8081` | `mlx_lm.server` (current inference backend) | `nohup` — manual, not a service |
+| `8086` | `riva mcp serve` (MCP SSE transport) | `uv run` — manual / background (`--transport sse`) |
 | `11434` | Ollama (only relevant if `config.yml`'s `provider` is switched back to `ollama`) | `Ollama.app` — auto-starts, a real macOS service |
 
 `mlx_lm.server` doesn't survive a reboot or crash on its own — if the
@@ -346,6 +347,9 @@ uv run riva digest generate --dry-run
 # Generate today's briefing and dispatch via Signal (or macOS fallback)
 uv run riva digest generate
 
+# Enrich briefing with live external research & Notion notes via Lighthouse Genie
+uv run riva digest generate --with-mcp
+
 # Generate for a specific date without sending notifications
 uv run riva digest generate --date 2026-11-01 --no-notify
 
@@ -376,3 +380,32 @@ uv run riva digest schedule install --time "08:00"
 # Uninstall and disable launchd agent
 uv run riva digest schedule uninstall
 ```
+
+### 7. Model Context Protocol (MCP) Management & Server (`riva mcp`)
+
+Manage external tool integrations and expose Riva's local memory to external AI clients (Claude Desktop, Cursor):
+
+```bash
+# Register an external MCP server
+uv run riva mcp add search uvx duckduckgo-mcp-server
+
+# List configured servers and inspect discovered tools
+uv run riva mcp list
+uv run riva mcp tools search
+
+# Test connection and tool execution
+uv run riva mcp test search
+uv run riva mcp call search search '{"query": "Apple Silicon MLX", "max_results": 2}'
+
+# Run Riva as an MCP Server (stdio transport for desktop clients)
+uv run riva mcp serve
+
+# Run Riva as an MCP SSE Server (HTTP streaming on port 8086)
+uv run riva mcp serve --transport sse --port 8086
+```
+
+#### Authentication & Environment Secrets
+Sensitive tokens and server authentication keys belong in `.env` (copy from `.env.example`):
+- `RIVA_MCP_API_KEY`: Required token for incoming MCP connections when authentication is active.
+  - SSE transport: Clients provide header `X-Riva-API-Key: <token>` or `Authorization: Bearer <token>`.
+  - Stdio transport: Clients pass `RIVA_MCP_API_KEY` in environment.

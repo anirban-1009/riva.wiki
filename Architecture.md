@@ -2,7 +2,7 @@
 
 This document describes the design philosophy, layers, core systems, and interfaces for the Riva Agent platform.
 
-**Status**: `riva-agent/api/gateway.py` and `common/llm/providers.py`/`manager.py` are implemented and described below in detail. `common/memory/`, `common/profile/`, `common/llm/router.py`, and `common/interfaces/plugin.py` are **planned, not yet built** — see [[Product Definition]] §6 for the v1 build order and why the plugin protocol (§5 below) is deferred past v1.
+**Status**: `riva-agent/api/gateway.py`, `common/llm/providers.py`/`manager.py`, `common/memory/` (including M4 Semantic Recall via `sqlite-vec`), `common/profile/`, and `common/llm/embeddings.py` are fully implemented and described below. See [Semantic Memory Architecture](Semantic-Memory-Architecture.md) for full deep-dive.
 
 ---
 
@@ -84,7 +84,7 @@ Per [[Product Definition]] §3.2, memory and profile are the product; a Genie is
 A centralized SQLite state store (`~/.riva/memory.db`) that plugins and the assistant gateway interact with instead of maintaining private databases or separate chat histories.
 
 - **`store.py` (`EpisodicStore`)**: Tracks chronological logs of interactions, conversations, recency-window prompt injection for assistant sessions, and staged candidate memories awaiting human review.
-- **Semantic Store**: Knowledge store containing dense vector embeddings and index structures. Deferred past v1 to M4 (using local `sqlite-vec` + local embeddings).
+- **Semantic Store (`sqlite-vec`)**: In-process dense vector index (`vec_turns` virtual table, 768-dim cosine metric) integrated directly within `memory.db` for cross-session semantic recall. Powered by local `nomic-embed-text` embeddings with asynchronous background indexing and syntactic pre-filtering. See [Semantic Memory Architecture](Semantic-Memory-Architecture.md).
 
 ### Unified Profile (`common/profile/`)
 
@@ -137,62 +137,43 @@ Central service through which all text generation and tool routing happens.
 
 ---
 
-## 5. The Plugin Protocol
+## 5. Model Context Protocol (MCP) Subsystem & Genie Architecture
 
-**Status: deferred to post-v1.** Per [[Product Definition]] §6, this interface is a design sketch, not a v1 build target: it's specified in full below before a single Genie exists, which the product definition calls out as a real risk — the confidence-score routing in particular (`can_handle` returning a float) assumes a routing model that's never been tested. The plan is to build the memory layer first, then one real Genie directly against it, then extract this protocol from what that Genie actually needed.
+**Status: Active (M6 Completed & Shipped).**
 
-To keep the platform extensible, every Genie must implement a unified `Plugin` interface defined under `common/interfaces/plugin.py`:
+The speculative bespoke `Plugin` protocol (`common/interfaces/plugin.py`) has been officially superseded by the open **Model Context Protocol (MCP)** standard (backed by Anthropic and the Linux Foundation).
 
-```python
-from typing import Protocol, Any, runtime_checkable
-from dataclasses import dataclass
+Rather than inventing a proprietary tool protocol, Riva natively connects to standard MCP servers (stdio and SSE) and exposes its own persistent memory as an MCP server.
 
+### Architecture & Capabilities
 
-@dataclass
-class PluginContext:
-    domain: str
-    data: dict[str, Any]
-    memories: list[dict[str, Any]]
-    facts: list[str]
+1. **MCP Client Manager (`common/mcp/`)**:
+   - Manages asynchronous connections to external MCP servers (`MCPClient` and `MCPClientManager`).
+   - Dynamically discovers tools and transforms schemas to OpenAI-compatible function definitions (`[{"type": "function", "function": {...}}]`).
+   - Namespaces tools to prevent naming collisions: `<server_name>__<tool_name>` (e.g. `search__search`).
+   - Supports both `stdio` (local subprocesses) and `sse` (HTTP streaming) transports with timeout protection and health monitoring.
 
+2. **Operator Trust Surface & Configuration (`riva mcp`)**:
+   - Dynamic configuration persisted in `config.yml` via CLI:
+     - `riva mcp add <name> <command> [args...]`
+     - `riva mcp remove <name>`
+     - `riva mcp list`
+     - `riva mcp test [server]`
+     - `riva mcp tools [server]`
+     - `riva mcp call <server> <tool> [json_args]`
 
-@dataclass
-class Tool:
-    name: str
-    description: str
-    parameters: dict[str, Any]
+3. **Trust & Safety Gate**:
+   - **Read-Only Auto-Approval**: Safe inspection and read-only queries (search, fetch, get) execute autonomously within iteration bounds (`max_tool_iterations: 5`).
+   - **Mutating Action Gate**: State-modifying actions (create, delete, send, update) require explicit operator confirmation.
 
+4. **Genies as MCP Coordinators**:
+   - Genie packages act as domain coordinators that consume standard MCP servers rather than implementing custom tool protocols.
+   - `lighthouse-genie` is active (`LighthouseCoordinator`), orchestrating MCP search and Notion tools to assemble strategic intelligence and enrich morning briefings (`riva digest generate --with-mcp`).
 
-@runtime_checkable
-class Plugin(Protocol):
-    name: str
-
-    async def can_handle(self, request: str, context: dict[str, Any]) -> float:
-        """
-        Return a confidence score (0.0 to 1.0) indicating relevance
-        of the plugin to the incoming user request.
-        """
-        ...
-
-    async def gather_context(self, request: str, context: dict[str, Any]) -> PluginContext:
-        """
-        Retrieve relevant local data, domain-specific memories,
-        and facts required to answer the user request.
-        """
-        ...
-
-    async def tools(self) -> list[Tool]:
-        """
-        Expose callable actions/functions that the orchestrator/LLM can invoke.
-        """
-        ...
-
-    async def execute(self, tool_name: str, **kwargs: Any) -> Any:
-        """
-        Execute a requested tool with arguments and return the result.
-        """
-        ...
-```
+5. **Riva as an MCP Server (Provider)**:
+   - Exposes durable profile facts, episodic memory, and daily digests as standard MCP tools (`riva_get_profile`, `riva_set_profile_fact`, `riva_search_memory`, `riva_log_turn`, `riva_get_recent_turns`) and resources (`riva://profile`, `riva://memory/recent`, `riva://digests/latest`).
+   - Serves over `stdio` (default for Claude Desktop/Cursor) or `sse` (HTTP streaming on port `8086`).
+   - Optional API key authentication via `RIVA_MCP_API_KEY` in `.env` (or `mcp.server.api_key` in `config.yml`). When configured, SSE connections require `X-Riva-API-Key` or `Authorization: Bearer <key>` headers, returning HTTP 401 on missing or invalid tokens.
 
 ---
 
